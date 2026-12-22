@@ -53,6 +53,9 @@ export async function loadConfig(
         } else if (key === 'closeFinishedAgentsOnExit') {
           if (typeof item === 'boolean') { config.closeFinishedAgentsOnExit = item; sources.closeFinishedAgentsOnExit = file; }
           else errors.push(`${file}: closeFinishedAgentsOnExit must be true or false`);
+        } else if (key === 'piBin') {
+          if (typeof item === 'string' && item.trim()) { config.piBin = item.trim(); sources.piBin = file; }
+          else errors.push(`${file}: piBin must be a non-empty string`);
         } else errors.push(`${file}: Unknown setting: ${key}`);
       }
     } catch (error) { errors.push(`${file}: ${error.message}`); }

@@ -11,7 +11,7 @@ Send a code review to another Pi agent. Explore a side question beside your main
 - **Background jobs that report back.** `/bg` runs long shell commands, delivers their exit code and output, and closes the pane after delivery.
 - **A compact view of active work.** One line per agent: its goal in a few words, elapsed time, and token count. Pipelines group their steps under one heading. History, logs, and controls stay available in one inline panel.
 
-Built to stay out of the way: native Pi tools remain available, user-adjusted layouts are respected, and monitoring stops when no tasks need it. Configuration is two settings: UI language, and whether finished agents close when the parent quits.
+Built to stay out of the way: native Pi tools remain available, user-adjusted layouts are respected, and monitoring stops when no tasks need it. Configuration is three settings: UI language, whether finished agents close when the parent quits, and the Pi executable child sessions run.
 
 ## Installation
 
@@ -36,7 +36,7 @@ Or try it for one session:
 pi -e git:github.com/xiangsam/pi-rex-adapter
 ```
 
-The parent Pi must run inside Rex. The adapter uses `REX_BLOCK` to target the parent block, regardless of which pane currently has focus; the session holding that pane comes from `rex whoami`, or from `REX_SESSION` when something sets it by hand. If `rex` is not on `PATH`, it checks the standard macOS Rex and Rex Beta application locations; `PI_REX_BIN` can specify the executable. Child sessions use the current Pi entry point unless `PI_REX_PI_BIN` is set.
+The parent Pi must run inside Rex. The adapter uses `REX_BLOCK` to target the parent block, regardless of which pane currently has focus; the session holding that pane comes from `rex whoami`, or from `REX_SESSION` when something sets it by hand. If `rex` is not on `PATH`, it checks the standard macOS Rex and Rex Beta application locations; `PI_REX_BIN` can specify the executable. Child sessions use the current Pi entry point unless `PI_REX_PI_BIN` or `piBin` in `rex.json` names another executable.
 
 Parent and child processes must share the same machine and filesystem. Remote Rex hosts are not supported.
 
@@ -79,6 +79,7 @@ The setting is optional:
 | --- | --- | --- |
 | `language` | `"en"` | `"en"` or `"zh"`. Covers the **main agent's overview**, including titles, task states and counts, plus panels, action feedback and child-session notices. |
 | `closeFinishedAgentsOnExit` | `true` | On **quit**, close agent panes whose report was already delivered and whose Pi is idle. A running agent, an undelivered report, and reload, new, resume or fork keep their panes; a pane that cannot be closed does not hold up the exit. Set `false` to always leave finished agents open. |
+| `piBin` | `PI_REX_PI_BIN`, then the current Pi entry point | Path or command used to start child agent and BTW sessions. `PI_REX_PI_BIN` in the environment takes precedence over `piBin` in `rex.json`. |
 
 For example, `{"language":"zh"}` in the project file changes the UI language, and `{}` leaves it at the default. The former `panesPerTab` setting is gone: agents grew into one grid tab and background jobs became chips, so nothing is paged any more and the key is now reported as unknown.
 

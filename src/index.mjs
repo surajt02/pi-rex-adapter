@@ -35,6 +35,10 @@ export default function adapter(pi, dependencies = {}) {
 
   let current, root, timer, watcher, debounce, wakeTimer, scanning, generation = 0, suppressWake = false;
   let config = { ...DEFAULT_CONFIG };
+  // PI_REX_PI_BIN is the documented override; piBin in rex.json makes the
+  // choice survive inside another launcher (a compiled Pi-Bolt binary's
+  // process.argv[1] is a virtual /$bunfs path, not a spawnable entry point).
+  const piBin = () => process.env.PI_REX_PI_BIN || config.piBin || process.argv[1] || 'pi';
   const ui = (key, values) => t(config.language, key, values);
   const dialogs = createDialogs(() => config.language);
   let actionTimer, taskPanel, spinTimer;
@@ -760,7 +764,7 @@ export default function adapter(pi, dependencies = {}) {
         owner: ctx.sessionManager.getSessionId(), kind, name, named: Boolean(params.named), task, cwd: resolve(ctx.cwd, params.cwd || role?.cwd || '.'),
         runtime: kind === 'shell' ? 'shell-runner' : 'direct-pi',
         rexSession: rexSessionId, anchor: process.env.REX_BLOCK,
-        piBin: process.env.PI_REX_PI_BIN || process.argv[1] || 'pi',
+        piBin: piBin(),
         path: process.env.PATH,
         label: label.ok ? label.label : undefined,
         model: params.model || (ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined),
@@ -891,7 +895,7 @@ export default function adapter(pi, dependencies = {}) {
     const manifest = { kind: 'parent', runtime: 'parent-pi', name: label, extension: selfExtension,
       sessionPath, ...(prompt ? { promptFile } : {}), cwd: run.cwd, model: run.model, thinking: run.thinking,
       ...(pi.getActiveTools?.()?.length ? { tools: pi.getActiveTools().map(name => `+${name}`).join(',') } : {}),
-      piBin: process.env.PI_REX_PI_BIN || process.argv[1] || 'pi', path: process.env.PATH,
+      piBin: piBin(), path: process.env.PATH,
       rexSession: run.rexSession, focus: true,
       layout: { mode: 'split', anchor: run.block, direction: 'right', ratio: 50 } };
     await withLayoutLock(root, async () => {

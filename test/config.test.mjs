@@ -74,6 +74,25 @@ test('a finished agent closes on quit unless closeFinishedAgentsOnExit is turned
   assert.match(invalid.errors[0], /closeFinishedAgentsOnExit must be true or false/);
 });
 
+test('piBin configures the child Pi executable and project files override it', async t => {
+  const dir = await temp(t), global = join(dir, '.pi', 'agent');
+  await mkdir(global, { recursive: true });
+  await writeFile(join(global, 'rex.json'), JSON.stringify({ piBin: '/opt/pi-bolt' }));
+  assert.deepEqual(await loadConfig(dir, { env: {}, home: dir }),
+    { config: { language: 'en', closeFinishedAgentsOnExit: true, piBin: '/opt/pi-bolt' }, errors: [] });
+  await settings(dir, { piBin: '/project/pi-bolt' });
+  assert.deepEqual((await loadConfig(dir, { env: {}, home: dir })).config,
+    { language: 'en', closeFinishedAgentsOnExit: true, piBin: '/project/pi-bolt' });
+  await settings(dir, { piBin: '   ' });
+  const blank = await loadConfig(dir, { env: {}, home: dir });
+  assert.equal(blank.config.piBin, '/opt/pi-bolt', 'a blank value falls back to the global value');
+  assert.match(blank.errors[0], /piBin must be a non-empty string/);
+  await settings(dir, { piBin: 42 });
+  const typed = await loadConfig(dir, { env: {}, home: dir });
+  assert.equal(typed.config.piBin, '/opt/pi-bolt');
+  assert.match(typed.errors[0], /piBin must be a non-empty string/);
+});
+
 test('--dry-run is off unless the flag is on the loader argv', async t => {
   const dir = await temp(t);
   assert.equal(isDryRun(['node', 'pi']), false);
