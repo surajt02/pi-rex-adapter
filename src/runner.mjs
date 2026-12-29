@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createWriteStream } from 'node:fs';
 import { once } from 'node:events';
 import { finished } from 'node:stream/promises';
-import { atomicJson, readJson, piArgs } from './core.mjs';
+import { atomicJson, readJson, piArgs, scriptRuntime } from './core.mjs';
 import { loadConfig } from './config.mjs';
 import { shellStart, shellEnd } from './shell-display.mjs';
 
@@ -18,10 +18,11 @@ const display = shell && process.stdout.isTTY;
 const language = display ? (await loadConfig(run.configCwd || run.cwd)).config.language : 'en';
 const startedAt = Date.now();
 const script = !shell && /\.[cm]?js$/.test(run.piBin);
+const launch = shell ? [run.shell || '/bin/sh'] : script ? [...scriptRuntime(), run.piBin] : [run.piBin];
 await atomicJson(join(dir, 'activity.json'), { task: 'running', process: 'running', at: new Date().toISOString() });
 const grouped = shell && process.platform !== 'win32';
-const child = spawn(shell ? (run.shell || '/bin/sh') : script ? process.execPath : run.piBin,
-  shell ? ['-c', run.task] : [...(script ? [run.piBin] : []), ...piArgs(run, extension)], {
+const child = spawn(launch[0],
+  shell ? ['-c', run.task] : [...launch.slice(1), ...piArgs(run, extension)], {
   cwd: run.cwd, stdio: shell ? ['ignore', 'pipe', 'pipe'] : 'inherit', detached: grouped,
   env: { ...process.env,
     ...(shell && process.env.PYTHONUNBUFFERED === undefined ? { PYTHONUNBUFFERED: '1' } : {}),

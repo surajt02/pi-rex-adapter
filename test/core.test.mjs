@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Rex, prepareRun, readJson, listRuns, atomicJson, piArgs, parentPiCommand, contextSnapshot, tailFile, runStatus,
-  composeUserMessage, COMPOSE_USER_MESSAGE } from '../src/core.mjs';
+  composeUserMessage, COMPOSE_USER_MESSAGE, scriptRuntime } from '../src/core.mjs';
 import adapter from '../src/index.mjs';
 
 async function temporary(t) {
@@ -765,4 +765,18 @@ test('without a UI a side question still reuses the live conversation silently',
   const inputs = (await readdir(pane.dir)).filter(name => name.startsWith('input-'));
   assert.equal(inputs.length, 1);
   assert.equal((await readJson(join(pane.dir, inputs[0]))).text, 'headless question');
+});
+
+test('a Bun-compiled Pi never relaunches Pi when it needs a script runtime', async t => {
+  // process.execPath is the Pi binary under Bun: using it to run runner.mjs
+  // started another Pi whose prompt was the runner path.
+  const root = await temporary(t);
+  assert.deepEqual(scriptRuntime({ execPath: '/usr/bin/node', versions: {} }), ['/usr/bin/node']);
+  const tools = join(root, 'tools'); await mkdir(tools);
+  const node = join(tools, 'node');
+  await writeFile(node, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  assert.deepEqual(scriptRuntime({ execPath: '/app/pi', versions: { bun: '1.5.1' }, envPath: `${root}/none:${tools}`, platform: 'darwin' }), [node]);
+  assert.deepEqual(scriptRuntime({ execPath: '/app/pi', versions: { bun: '1.5.1' }, envPath: `${root}/none`, platform: 'darwin' }),
+    ['/usr/bin/env', 'BUN_BE_BUN=1', '/app/pi']);
+  assert.throws(() => scriptRuntime({ execPath: 'C:\\pi.exe', versions: { bun: '1.5.1' }, envPath: `${root}/none`, platform: 'win32' }), /No node executable/);
 });

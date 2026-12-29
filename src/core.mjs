@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { access, mkdir, readFile, rename, writeFile, readdir, open } from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { accessSync, constants } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -23,6 +23,33 @@ export async function tailFile(path, bytes = 16000) {
     const { bytesRead } = await file.read(buffer, 0, buffer.length, Math.max(0, size - bytes));
     return buffer.subarray(0, bytesRead).toString('utf8');
   } finally { await file.close(); }
+}
+// Pi may run as a Bun-compiled executable, where process.execPath is Pi itself:
+// passing it a script restarts Pi with the script path as its prompt instead of
+// running the script. Return the argv prefix that runs a Node-style script.
+let scriptPrefix;
+export function scriptRuntime({ execPath = process.execPath, versions = process.versions,
+  envPath = process.env.PATH || '', platform = process.platform } = {}) {
+  const cached = execPath === process.execPath && versions === process.versions
+    && envPath === (process.env.PATH || '') && platform === process.platform;
+  if (cached && scriptPrefix) return scriptPrefix;
+  const prefix = resolve();
+  if (cached) scriptPrefix = prefix;
+  return prefix;
+
+  function resolve() {
+    if (!versions?.bun) return [execPath];
+    const name = platform === 'win32' ? 'node.exe' : 'node';
+    for (const dir of envPath.split(platform === 'win32' ? ';' : ':')) {
+      if (!dir) continue;
+      const candidate = join(dir, name);
+      try { accessSync(candidate, constants.X_OK); return [candidate]; } catch {}
+    }
+    // The embedded Bun runtime still runs scripts when told to be Bun itself;
+    // env is skipped on Windows, where the env utility does not exist.
+    if (platform !== 'win32') return ['/usr/bin/env', 'BUN_BE_BUN=1', execPath];
+    throw new Error('No node executable found on PATH to run delegated scripts.');
+  }
 }
 export function exec(file, args, signal) {
   signal?.throwIfAborted();
@@ -80,7 +107,7 @@ export class Rex {
     args.push(`--focus=${manifest.focus ? 'true' : 'false'}`, '--keep-open', '--shell=none', '--json', '--',
       ...(manifest.runtime === 'direct-pi' ? directPiCommand(manifest)
         : manifest.runtime === 'parent-pi' ? parentPiCommand(manifest)
-        : [process.execPath, runner, manifest.dir]));
+        : [...scriptRuntime(), runner, manifest.dir]));
     const result = await this.json(args, signal);
     if (!Array.isArray(result.block_ids) || typeof result.block_ids[0] !== 'string') {
       throw new Error('Rex returned no block ID; inspect Rex before retrying.');
@@ -96,7 +123,7 @@ export class Rex {
   // to create a layer already minimized, so the caller still minimizes it.
   async chip(manifest, runner, signal) {
     const layout = manifest.layout;
-    const command = manifest.runtime === 'direct-pi' ? directPiCommand(manifest) : [process.execPath, runner, manifest.dir];
+    const command = manifest.runtime === 'direct-pi' ? directPiCommand(manifest) : [...scriptRuntime(), runner, manifest.dir];
     const result = await this.api('session.new_layer', {
       session_id: manifest.rexSession,
       ...(layout.window ? { window_id: layout.window } : {}),
@@ -293,14 +320,14 @@ export function parentPiCommand(manifest) {
   if (manifest.tools) args.push('--tools', manifest.tools);
   if (manifest.promptFile) args.push('--', `@${manifest.promptFile}`);
   return ['/usr/bin/env', ...(manifest.path ? [`PATH=${manifest.path}`] : []),
-    ...(/\.[cm]?js$/.test(binary) ? [process.execPath, binary] : [binary]), ...args];
+    ...(/\.[cm]?js$/.test(binary) ? [...scriptRuntime(), binary] : [binary]), ...args];
 }
 
 // env replaces itself with Pi; no adapter supervisor remains in the PTY.
 export function directPiCommand(run) {
   const binary = run.piBin || 'pi';
   return ['/usr/bin/env', `PI_REX_RUN_DIR=${run.dir}`, ...(run.path ? [`PATH=${run.path}`] : []),
-    ...(/\.[cm]?js$/.test(binary) ? [process.execPath, binary] : [binary]),
+    ...(/\.[cm]?js$/.test(binary) ? [...scriptRuntime(), binary] : [binary]),
     ...piArgs(run, fileURLToPath(new URL('./index.mjs', import.meta.url)))];
 }
 
