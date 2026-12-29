@@ -202,7 +202,10 @@ function stepLine(step, { connector, last, roleWidth, width, theme, language, no
   const [symbol, token] = glyph(step.state, now);
   const prefix = connector ? ['   ', last ? '└ ' : '├ '] : ['   ', ''];
   const shown = roleText(step);
-  const cell = shown.padEnd(roleWidth + (connector ? 2 : 4));
+  // The cell always leaves at least one space before the goal: a role or name
+  // wider than the column used to butt straight against it, and padEnd neither
+  // measures wide glyphs nor shrinks a string that already fills the column.
+  const cell = `${shown}${' '.repeat(Math.max(1, roleWidth + (connector ? 2 : 4) - measure(shown)))}`;
   // With no role to show, the column is already the name, so only a row whose
   // role pushed the name out has to say it again beside the goal.
   const stepName = step.row?.named && shown !== plain(step.row.name) ? plain(step.row.name) : '';

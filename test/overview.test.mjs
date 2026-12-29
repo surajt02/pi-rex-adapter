@@ -473,3 +473,13 @@ test('a named task says its name once, and only when a role did not push it out'
   assert.match(unnamed, /scout +Map the auth flow/);
   assert.doesNotMatch(unnamed, /auth-research · Map/);
 });
+
+test('a name wider than the column still leaves a space before the goal', () => {
+  const row = { id: 'x', kind: 'shell', name: 'prompt-test-watch', named: true, taskState: 'running',
+    label: 'python3 /tmp/pi-prompt-test-watch', createdAt: new Date().toISOString(), tokens: 0 };
+  const line = overviewLines([row], 100, null, 'en', new Map()).join('\n');
+  assert.match(line, /prompt-test-watch python3 \/tmp\/pi-prompt-test-watch/);
+  // Exactly filling the old 16-column cell used to leave no space either.
+  const exact = overviewLines([{ ...row, name: 'a'.repeat(16) }], 100, null, 'en', new Map()).join('\n');
+  assert.match(exact, /a{16} python3/);
+});
